@@ -16,8 +16,7 @@ export function htmlText(html=''){
     .replace(/<style[\s\S]*?<\/style>/gi,' ')
     .replace(/<[^>]+>/g,' ')
     .replace(/&nbsp;|&#160;/gi,' ')
-    .replace(/&ordm;|&#186;/gi,'º')
-    .replace(/&deg;/gi,'º')
+    .replace(/&ordm;|&#186;/gi,'º').replace(/&deg;/gi,'º')
     .replace(/&aacute;/gi,'á').replace(/&Aacute;/g,'Á')
     .replace(/&eacute;/gi,'é').replace(/&Eacute;/g,'É')
     .replace(/&iacute;/gi,'í').replace(/&Iacute;/g,'Í')
@@ -30,47 +29,66 @@ export function htmlText(html=''){
     .replace(/\s+/g,' ').trim();
 }
 
-function parsePrizeBlock(block){
-  const prizes=[];
-  const re=/Pr[eê]mio\s*([1-5])\s*[º°o]?\s*Milhar\s*(\d{4})[\s\S]{0,180}?Grupo\s*(\d{1,2})/gi;
-  let m;
-  while((m=re.exec(block))){
-    const position=Number(m[1]),milhar=String(m[2]).padStart(4,'0'),group=Number(m[3]),info=groupInfo(group)||groupInfo(groupFromMilhar(milhar));
-    if(!prizes.some(x=>x.position===position))prizes.push({position,milhar,group:info?.group||group,animal:info?.animal||'',icon:info?.icon||'🐾',ending:endingFromMilhar(milhar)});
-  }
-  return prizes.sort((a,b)=>a.position-b.position);
+const TYPE_TIME={PPT:'09:30',PTM:'11:30',PT:'14:30',PTV:'16:30',PTN:'18:30',COR:'21:30'};
+function canonicalType(raw=''){
+  const x=String(raw).toUpperCase();
+  if(x.startsWith('COR'))return 'COR';
+  return ['PPT','PTM','PT','PTV','PTN'].includes(x)?x:null;
+}
+function prizeFromMilhar(position,milhar){
+  const group=groupFromMilhar(milhar),info=groupInfo(group);
+  return {position:Number(position),milhar:String(milhar).padStart(4,'0'),group,animal:info?.animal||'',icon:info?.icon||'🐾',ending:endingFromMilhar(milhar)};
 }
 
-export function parseBancasDfHtml(html,dateISO){
-  const text=htmlText(html), heads=[];
-  const re=/Resultado do Jogo do Bicho\s+Loterias\s+BR\s+LBR[\s\S]{0,180}?(\d{2}:\d{2})h/gi;
+// Parser das páginas públicas /resultado/AAAA/MM/DD/ do oJogodoBicho.com.
+// Procura cada bloco PPT/PTM/PT/PTV/PTN/COR e extrai os 5 primeiros prêmios.
+export function parseDeuNoPosteArchiveHtml(html,dateISO){
+  const text=htmlText(html),heads=[];
+  const headRe=/\b(PPT|PTM|PTV|PTN|CORUJA(?:NHA)?|COR|PT)\b\s*(?:\((\d{1,2}:\d{2})\))?/gi;
   let m;
-  while((m=re.exec(text)))heads.push({time:m[1],start:m.index,end:re.lastIndex});
+  while((m=headRe.exec(text))){
+    const type=canonicalType(m[1]);
+    if(type)heads.push({type,time:m[2]||TYPE_TIME[type],start:m.index,end:headRe.lastIndex});
+  }
   const out=[];
   for(let i=0;i<heads.length;i++){
-    const h=heads[i],block=text.slice(h.end,heads[i+1]?.start??text.length),prizes=parsePrizeBlock(block);
-    if(prizes.length>=5)out.push({date:dateISO,time:h.time,bank:'LBR',source:'Bancas do Bicho',prizes:prizes.slice(0,5)});
+    const h=heads[i],block=text.slice(h.end,heads[i+1]?.start??text.length);
+    // Um bloco de resultado válido contém cabeçalho da tabela e pelo menos os prêmios 1º..5º.
+    if(!/Pr[eê]mio/i.test(block)||!/Milhar/i.test(block))continue;
+    const prizes=[];
+    const rowRe=/\b([1-5])\s*[º°o]?\s+(\d{4})\b/g;
+    let r;
+    while((r=rowRe.exec(block))){
+      const pos=Number(r[1]);
+      if(!prizes.some(x=>x.position===pos))prizes.push(prizeFromMilhar(pos,r[2]));
+      if(prizes.length===5)break;
+    }
+    prizes.sort((a,b)=>a.position-b.position);
+    if(prizes.length===5)out.push({date:dateISO,time:h.time,type:h.type,bank:'PT-Rio',source:'Deu no Poste',prizes});
   }
   return dedupeExtractions(out);
 }
 
-export function parseBichoCertoHtml(html,dateISO){
-  const text=htmlText(html), heads=[];
-  const re=/Resultado\s+LBR\s+(\d{2}:\d{2})/gi; let m;
-  while((m=re.exec(text)))heads.push({time:m[1],start:m.index,end:re.lastIndex});
-  const out=[];
-  for(let i=0;i<heads.length;i++){
-    const h=heads[i],block=text.slice(h.end,heads[i+1]?.start??text.length),prizes=[];
-    const rr=/([1-5])º\s+(\d{4})\s+(\d{1,2})\s+([A-Za-zÀ-ÿ]+)/g; let r;
-    while((r=rr.exec(block))){const info=groupInfo(Number(r[3]))||groupInfo(groupFromMilhar(r[2]));prizes.push({position:Number(r[1]),milhar:r[2],group:info.group,animal:info.animal,icon:info.icon,ending:endingFromMilhar(r[2])});}
-    if(prizes.length>=5)out.push({date:dateISO,time:h.time,bank:'LBR',source:'Bicho Certo',prizes:prizes.slice(0,5)});
+// Fallback para a tabela resumida do próprio Deu no Poste quando o arquivo do dia ainda não foi consolidado.
+export function parseDeuNoPosteSummaryHtml(html,dateISO){
+  const text=htmlText(html),out=[];
+  const rowRe=/(\d{1,2})\/(\d{1,2})\s+(PPT|PTM|PTV|PTN|COR|PT)\s+(\d{4})\s+(\d{4})\s+(\d{4})\s+(\d{4})\s+(\d{4})/gi;
+  let m;
+  while((m=rowRe.exec(text))){
+    const type=canonicalType(m[3]); if(!type)continue;
+    const prizes=[1,2,3,4,5].map((pos,i)=>prizeFromMilhar(pos,m[4+i]));
+    out.push({date:dateISO,time:TYPE_TIME[type],type,bank:'PT-Rio',source:'Deu no Poste',prizes});
   }
   return dedupeExtractions(out);
 }
 
 export function dedupeExtractions(items=[]){
   const map=new Map();
-  for(const x of items){if(!x?.date||!x?.time||!x?.prizes?.length)continue;const key=`${x.date}|${x.time}`;if(!map.has(key)||x.prizes.length>map.get(key).prizes.length)map.set(key,x);}
+  for(const x of items){
+    if(!x?.date||!x?.time||!x?.prizes?.length)continue;
+    const key=`${x.date}|${x.type||x.time}`;
+    if(!map.has(key)||x.prizes.length>map.get(key).prizes.length)map.set(key,x);
+  }
   return [...map.values()].sort((a,b)=>`${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`));
 }
 
