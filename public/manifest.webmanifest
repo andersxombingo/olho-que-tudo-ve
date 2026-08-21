@@ -1,0 +1,13 @@
+{
+  "name": "Olho que Tudo Vê — Loterias",
+  "short_name": "Olho que Tudo Vê",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#03150f",
+  "theme_color": "#06261b",
+  "description": "Resultados, estatísticas e conferência de jogos das Loterias CAIXA.",
+  "icons": [
+    {"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

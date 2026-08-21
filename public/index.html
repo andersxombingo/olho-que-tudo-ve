@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#06261b" />
+  <title>Olho que Tudo Vê — Análise de Loterias</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><img class="brand-logo" src="/assets/logo-olho-que-tudo-ve.webp" alt="Olho que Tudo Vê" /><span class="brand-subtitle">Análise inteligente de loterias</span></div>
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard"><span>⌂</span> Visão geral</button>
+        <button class="nav-item" data-view="stats"><span>▥</span> Estatísticas</button>
+        <button class="nav-item" data-view="games"><span>◎</span> Meus jogos</button>
+        <button class="nav-item" data-view="scan"><span>▣</span> Ler por foto</button>
+        <button class="nav-item" data-view="generator"><span>✦</span> Gerar jogos</button>
+      </nav>
+      <div class="sidebar-note"><b>Dados oficiais</b><span>Resultados consultados no serviço das Loterias CAIXA.</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn menu-btn">☰</button>
+        <div class="lottery-picker-wrap">
+          <span class="eyebrow">Modalidade</span>
+          <select id="lotteryPicker" class="lottery-picker"></select>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="refreshBtn" title="Atualizar">↻</button>
+        </div>
+      </header>
+
+      <section id="statusBar" class="status-bar hidden"></section>
+
+      <section class="view active" id="view-dashboard">
+        <div class="hero card">
+          <div>
+            <span class="pill" id="latestLabel">ÚLTIMO CONCURSO</span>
+            <h1 id="heroTitle">Carregando…</h1>
+            <p id="heroMeta">Consultando resultado oficial</p>
+            <div class="balls" id="latestBalls"></div>
+          </div>
+          <div class="prize-box"><span>Próximo prêmio estimado</span><strong id="estimatedPrize">—</strong><small id="nextDraw">—</small></div>
+        </div>
+
+        <div class="grid four">
+          <article class="metric card"><span>Concursos analisados</span><strong id="metricContests">—</strong><small>janela selecionada</small></article>
+          <article class="metric card"><span>Média de repetidos</span><strong id="metricRepeat">—</strong><small>vs. concurso anterior</small></article>
+          <article class="metric card"><span>Pares / ímpares</span><strong id="metricParity">—</strong><small>na janela analisada</small></article>
+          <article class="metric card"><span>Chance prêmio máximo</span><strong id="metricOdds">—</strong><small>aposta simples</small></article>
+        </div>
+
+        <div class="grid two">
+          <article class="card panel"><div class="panel-head"><div><span class="eyebrow">FREQUÊNCIA</span><h2>Mais sorteados</h2></div><button class="text-btn" data-go="stats">Ver todos</button></div><div class="number-ranks" id="hotNumbers"></div></article>
+          <article class="card panel"><div class="panel-head"><div><span class="eyebrow">ATRASO ATUAL</span><h2>Há mais concursos sem sair</h2></div></div><div class="number-ranks" id="delayedNumbers"></div></article>
+        </div>
+
+        <article class="card panel"><div class="panel-head"><div><span class="eyebrow">CONFERÊNCIA RÁPIDA</span><h2>Tem jogos para conferir?</h2><p>Fotografe ou importe os jogos. A leitura acontece no seu aparelho.</p></div><button class="primary" data-go="scan">📷 Ler jogos por foto</button></div></article>
+      </section>
+
+      <section class="view" id="view-stats">
+        <div class="page-head"><div><span class="eyebrow">ANÁLISE HISTÓRICA</span><h1>Estatísticas</h1><p>Frequência histórica não altera a chance matemática de cada sorteio independente.</p></div><div class="segmented" id="historyWindow"><button data-limit="20">20</button><button data-limit="50">50</button><button class="active" data-limit="100">100</button><button data-limit="200">200</button><button data-limit="500">500</button></div></div>
+        <div class="grid three"><article class="card metric accent"><span>Média da soma</span><strong id="statAvgSum">—</strong><small>por concurso</small></article><article class="card metric"><span>Mais frequente</span><strong id="statHot">—</strong><small id="statHotSub">—</small></article><article class="card metric"><span>Mais atrasado</span><strong id="statDelayed">—</strong><small id="statDelayedSub">—</small></article></div>
+        <article class="card panel"><div class="panel-head"><div><span class="eyebrow">01 → LIMITE DA MODALIDADE</span><h2>Ranking completo</h2></div></div><div class="table-wrap"><table><thead><tr><th>Número</th><th>Vezes</th><th>Frequência</th><th>Atraso</th><th>Intensidade</th></tr></thead><tbody id="statsTable"></tbody></table></div></article>
+      </section>
+
+      <section class="view" id="view-games">
+        <div class="page-head"><div><span class="eyebrow">CARTEIRA</span><h1>Meus jogos</h1><p>Os jogos ficam salvos neste aparelho.</p></div><button class="secondary" id="addManualGame">+ Digitar jogo</button></div>
+        <div id="gamesEmpty" class="empty card"><div class="empty-icon">◎</div><h2>Nenhum jogo salvo</h2><p>Use a câmera, importe fotos ou digite as dezenas.</p><button class="primary" data-go="scan">Adicionar jogos</button></div>
+        <div id="gamesList" class="games-list"></div>
+      </section>
+
+      <section class="view" id="view-scan">
+        <div class="page-head"><div><span class="eyebrow">OCR NO APARELHO</span><h1>Conferir por foto</h1><p>Você pode selecionar várias fotos. Revise as dezenas antes de salvar.</p></div></div>
+        <div class="scan-layout">
+          <article class="card upload-card" id="dropZone">
+            <div class="camera-orb">📷</div><h2>Fotografe seus jogos</h2><p>Comprovantes impressos e listas legíveis funcionam melhor com boa luz e foto reta.</p>
+            <label class="primary file-label">Abrir câmera / escolher fotos<input id="photoInput" type="file" accept="image/*" capture="environment" multiple /></label>
+            <small>As fotos não são enviadas para o nosso servidor.</small>
+          </article>
+          <article class="card panel"><div class="panel-head"><div><span class="eyebrow">LEITURA</span><h2>Jogos encontrados</h2></div><span class="badge" id="scanCount">0</span></div><div id="scanProgress" class="scan-progress hidden"><div class="spinner"></div><span id="scanProgressText">Preparando leitura…</span></div><div id="scanResults" class="scan-results"><p class="muted">Os jogos reconhecidos aparecerão aqui.</p></div><button id="saveScanned" class="primary full hidden">Salvar jogos revisados</button></article>
+        </div>
+      </section>
+
+      <section class="view" id="view-generator">
+        <div class="page-head"><div><span class="eyebrow">GERADOR</span><h1>Criar jogos</h1><p>Gera combinações variadas. Não existe combinação garantida.</p></div></div>
+        <div class="grid two generator-grid">
+          <article class="card panel form-card">
+            <label>Quantidade de jogos<input id="genAmount" type="number" min="1" max="500" value="10" /></label>
+            <label>Números por jogo<input id="genPick" type="number" min="1" max="100" /></label>
+            <label>Estratégia<select id="genStrategy"><option value="balanced">Equilibrada</option><option value="hot">Priorizar frequentes</option><option value="cold">Misturar atrasados</option><option value="random">Totalmente aleatória</option></select></label>
+            <button class="primary full" id="generateBtn">✦ Gerar combinações</button>
+          </article>
+          <article class="card panel"><div class="panel-head"><div><span class="eyebrow">RESULTADO</span><h2>Combinações</h2></div><button class="text-btn hidden" id="saveGenerated">Salvar todas</button></div><div id="generatedList" class="generated-list"><p class="muted">Configure e gere seus jogos.</p></div></article>
+        </div>
+      </section>
+
+      <footer>Projeto independente • Não afiliado à CAIXA • Use estatísticas como informação, não como garantia de prêmio.</footer>
+    </main>
+  </div>
+
+  <dialog id="manualDialog"><form method="dialog" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow">NOVO JOGO</span><h2>Digitar dezenas</h2></div><button value="cancel" class="icon-btn">×</button></div><p id="manualHint" class="muted"></p><textarea id="manualNumbers" rows="4" placeholder="Ex.: 01 02 03 04 ..."></textarea><div class="dialog-actions"><button value="cancel" class="secondary">Cancelar</button><button type="button" id="saveManual" class="primary">Salvar jogo</button></div></form></dialog>
+</body>
+</html>
