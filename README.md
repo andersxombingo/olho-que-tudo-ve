@@ -1,4 +1,4 @@
-# Olho que Tudo Vê — LV-014
+# Olho que Tudo Vê — LV-015
 
 Atualização construída sobre a LV-013.
 
@@ -20,4 +20,4 @@ A fonte é informativa e de terceiros. O app não recebe, intermedeia nem proces
 
 Suba o conteúdo desta pasta por cima dos arquivos do mesmo repositório no GitHub. O Render deve redeployar automaticamente.
 
-Depois do deploy, abra `/api/health` e confirme `"version":"LV-014"`.
+Depois do deploy, abra `/api/health` e confirme `"version":"LV-015"`.
