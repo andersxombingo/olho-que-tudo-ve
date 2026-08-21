@@ -72,3 +72,36 @@ input,select,textarea,button{font-size:14px}
 .brand-logo{display:block;width:168px;height:168px;object-fit:contain;background:transparent!important;margin:0 auto;position:relative;z-index:1}
 .brand-subtitle{position:relative;z-index:2;margin:0!important;padding:0 5px;line-height:1.45;min-height:34px;text-align:center}
 @media(max-width:820px){.brand-logo{width:150px;height:150px}.brand{gap:8px;padding-bottom:12px}}
+
+/* LV-009: logo embedded in HTML so it cannot 404 on Render */
+.brand{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding-top:2px;padding-bottom:14px;overflow:visible}
+.brand-logo{display:block!important;width:172px!important;height:172px!important;object-fit:contain!important;background:transparent!important;opacity:1!important;visibility:visible!important;position:relative;z-index:2;margin:0 auto!important}
+.brand-subtitle{position:relative;z-index:1;margin-top:0!important;line-height:1.35;text-align:center}
+@media(max-width:820px){.brand-logo{width:152px!important;height:152px!important}}
+
+
+/* LV-010 — salvar jogos gerados + conferência */
+.conference-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px;margin-bottom:12px}
+.conference-summary>div{border:1px solid rgba(48,184,122,.35);border-radius:11px;padding:13px;background:rgba(2,39,28,.55)}
+.conference-summary strong{display:block;font-size:24px;margin:5px 0;color:#fff}
+.conference-summary small{display:block;color:#9bb8aa;font-size:12px}
+.conference-list{display:flex;flex-direction:column;gap:12px}
+.conference-card{padding:16px;border-color:#1a7250}
+.conference-card.best-game{border-color:#e4bb31;box-shadow:0 0 18px rgba(255,210,48,.12),var(--shadow)}
+.conference-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+.conference-card-head>div:first-child{display:flex;flex-direction:column;gap:3px}
+.conference-index{font-size:17px;font-weight:900}
+.conference-card-head small{color:#91ae9f;font-size:12px}
+.conference-score{text-align:right;display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.conference-score>strong{font-size:31px;color:#42ef9b;line-height:1}
+.conference-score>span{font-size:13px;color:#b9d1c5}
+.conference-second{width:100%;font-size:12px!important;color:#d9c4ef!important}
+.conference-balls{margin-bottom:12px}
+.conference-foot{border-top:1px solid rgba(255,255,255,.06);padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#9db9aa;font-size:12px}
+.generated-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid rgba(30,112,78,.35);border-radius:10px;margin-bottom:8px}
+.generated-number{font-weight:900;color:#ffe05d}
+.generated-save{min-width:100px}
+.generated-saved{opacity:.82;border-color:rgba(33,193,114,.55);background:rgba(7,71,45,.25)}
+.generated-save:disabled{cursor:default;opacity:.85}
+@media(max-width:820px){.conference-summary{grid-template-columns:1fr 1fr}.conference-summary>div:last-child{grid-column:1/-1}}
+@media(max-width:560px){.conference-summary{grid-template-columns:1fr}.conference-summary>div:last-child{grid-column:auto}.conference-card-head,.conference-foot{flex-direction:column;align-items:flex-start}.conference-score{text-align:left;justify-content:flex-start}.generated-row{grid-template-columns:30px 1fr}.generated-save{grid-column:1/-1;width:100%}}
