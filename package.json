@@ -1,6 +1,6 @@
 {
   "name": "loto-vision",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Olho que Tudo Vê: painel responsivo de resultados, estatísticas, jogos e conferência por foto das Loterias CAIXA.",
   "type": "module",

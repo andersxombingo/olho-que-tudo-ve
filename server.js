@@ -9,9 +9,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3000);
-const CACHE_TTL = 6 * 60 * 60 * 1000;
+const CACHE_TTL = 5 * 60 * 1000;
 const cache = new Map();
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.svg':'image/svg+xml', '.webp':'image/webp' };
+const CAIXA_BASE = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
+const MIRROR_BASE = 'https://loteriascaixa-api.herokuapp.com/api';
+let caixaCooldownUntil = 0;
 
 function sendJson(res, status, body) {
   res.writeHead(status, { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' });
@@ -20,18 +23,66 @@ function sendJson(res, status, body) {
 function cacheGet(key){ const entry=cache.get(key); return entry && Date.now()-entry.at<CACHE_TTL ? entry.value : null; }
 function cacheSet(key,value){ cache.set(key,{at:Date.now(),value}); }
 
-async function fetchCaixa(apiSlug, contest) {
-  const base=`https://servicebus2.caixa.gov.br/portaldeloterias/api/${apiSlug}`;
-  const url=contest?`${base}/${contest}`:base;
-  const cached=cacheGet(url); if(cached) return cached;
-  const controller=new AbortController(); const timeout=setTimeout(()=>controller.abort(),12000);
+async function fetchJson(url, { headers={}, timeoutMs=6500 } = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response=await fetch(url,{headers:{accept:'application/json','user-agent':'OlhoQueTudoVe/0.2'},signal:controller.signal});
-    if(!response.ok) throw new Error(`CAIXA respondeu ${response.status}`);
-    const data=await response.json(); cacheSet(url,data); return data;
+    const response = await fetch(url, { headers, signal: controller.signal, redirect:'follow' });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    try { return JSON.parse(text); }
+    catch { throw new Error('Resposta não veio em JSON'); }
   } finally { clearTimeout(timeout); }
 }
-async function mapLimit(items,limit,mapper){ const out=new Array(items.length);let cursor=0;async function worker(){while(cursor<items.length){const i=cursor++;try{out[i]=await mapper(items[i],i)}catch{out[i]=null}}}await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));return out; }
+
+async function fetchCaixa(apiSlug, contest) {
+  if (Date.now() < caixaCooldownUntil) throw new Error('CAIXA temporariamente indisponível para este servidor');
+  const url = contest ? `${CAIXA_BASE}/${apiSlug}/${contest}` : `${CAIXA_BASE}/${apiSlug}`;
+  const headers = {
+    accept:'application/json, text/plain, */*',
+    'accept-language':'pt-BR,pt;q=0.9,en;q=0.7',
+    origin:'https://loterias.caixa.gov.br',
+    referer:'https://loterias.caixa.gov.br/',
+    'user-agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/151 Safari/537.36'
+  };
+  try {
+    return await fetchJson(url, { headers, timeoutMs:5500 });
+  } catch (error) {
+    caixaCooldownUntil = Date.now() + 5 * 60 * 1000;
+    throw error;
+  }
+}
+
+async function fetchMirror(apiSlug, contest) {
+  const endpoint = contest ? String(contest) : 'latest';
+  return fetchJson(`${MIRROR_BASE}/${apiSlug}/${endpoint}`, { timeoutMs:7500 });
+}
+
+async function fetchLotteryData(apiSlug, contest, { preferMirror=false } = {}) {
+  const key = `${apiSlug}:${contest || 'latest'}`;
+  const cached = cacheGet(key);
+  if (cached) return cached;
+  const attempts = preferMirror
+    ? [['espelho', () => fetchMirror(apiSlug, contest)], ['caixa', () => fetchCaixa(apiSlug, contest)]]
+    : [['caixa', () => fetchCaixa(apiSlug, contest)], ['espelho', () => fetchMirror(apiSlug, contest)]];
+  const errors = [];
+  for (const [source, fn] of attempts) {
+    try {
+      const data = await fn();
+      const value = { data, source };
+      cacheSet(key, value);
+      return value;
+    } catch (error) { errors.push(`${source}: ${error.message}`); }
+  }
+  throw new Error(errors.join(' | '));
+}
+
+async function mapLimit(items,limit,mapper){
+  const out=new Array(items.length); let cursor=0;
+  async function worker(){ while(cursor<items.length){ const i=cursor++; try{ out[i]=await mapper(items[i],i); }catch{ out[i]=null; } } }
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+  return out;
+}
 
 async function serveStatic(req,res,urlPath){
   let rel=urlPath==='/'?'index.html':urlPath.replace(/^\/+/, '');
@@ -45,17 +96,47 @@ async function serveStatic(req,res,urlPath){
 }
 
 async function handleApi(req,res,pathname,searchParams){
-  if(pathname==='/api/health'){ sendJson(res,200,{ok:true,version:'LV-002'}); return true; }
+  if(pathname==='/api/health'){ sendJson(res,200,{ok:true,version:'LV-003',caixaCooldown:Date.now()<caixaCooldownUntil}); return true; }
   if(pathname==='/api/lotteries'){ sendJson(res,200,Object.values(LOTTERIES).map(l=>({...l,odds:jackpotOdds(l)}))); return true; }
 
   let m=pathname.match(/^\/api\/results\/([^/]+)\/latest$/);
-  if(m){ try{ const config=getLottery(m[1]); const raw=await fetchCaixa(config.apiSlug); sendJson(res,200,{ok:true,lottery:config,result:normalizeDraw(raw)}); }catch(error){sendJson(res,502,{ok:false,error:'Não foi possível consultar a CAIXA agora.',detail:error.message});} return true; }
+  if(m){
+    try{
+      const config=getLottery(m[1]);
+      const fetched=await fetchLotteryData(config.apiSlug);
+      sendJson(res,200,{ok:true,lottery:config,result:normalizeDraw(fetched.data),source:fetched.source});
+    }catch(error){ sendJson(res,502,{ok:false,error:'Não foi possível consultar o resultado agora.',detail:error.message}); }
+    return true;
+  }
 
   m=pathname.match(/^\/api\/results\/([^/]+)\/(\d+)$/);
-  if(m){ try{ const config=getLottery(m[1]); const raw=await fetchCaixa(config.apiSlug,Number(m[2])); sendJson(res,200,{ok:true,lottery:config,result:normalizeDraw(raw)}); }catch(error){sendJson(res,502,{ok:false,error:'Concurso não encontrado ou serviço indisponível.',detail:error.message});} return true; }
+  if(m){
+    try{
+      const config=getLottery(m[1]);
+      const fetched=await fetchLotteryData(config.apiSlug,Number(m[2]),{preferMirror:true});
+      sendJson(res,200,{ok:true,lottery:config,result:normalizeDraw(fetched.data),source:fetched.source});
+    }catch(error){ sendJson(res,502,{ok:false,error:'Concurso não encontrado ou serviço indisponível.',detail:error.message}); }
+    return true;
+  }
 
   m=pathname.match(/^\/api\/history\/([^/]+)$/);
-  if(m){ try{ const config=getLottery(m[1]); const requested=Math.max(10,Math.min(500,Number(searchParams.get('limit'))||100)); const latestRaw=await fetchCaixa(config.apiSlug); const latest=Number(latestRaw.numero); const contests=Array.from({length:requested},(_,i)=>latest-i).filter(n=>n>0); const rawDraws=await mapLimit(contests,10,n=>fetchCaixa(config.apiSlug,n)); const draws=rawDraws.filter(Boolean).map(normalizeDraw); sendJson(res,200,{ok:true,lottery:config,latest,draws,stats:analyzeHistory(draws,config)}); }catch(error){sendJson(res,502,{ok:false,error:'Não foi possível montar o histórico agora.',detail:error.message});} return true; }
+  if(m){
+    try{
+      const config=getLottery(m[1]);
+      const requested=Math.max(10,Math.min(500,Number(searchParams.get('limit'))||20));
+      const latestFetched=await fetchLotteryData(config.apiSlug);
+      const latestDraw=normalizeDraw(latestFetched.data);
+      const latest=latestDraw.contest;
+      if(!latest) throw new Error('Número do último concurso não identificado');
+      const contests=Array.from({length:requested},(_,i)=>latest-i).filter(n=>n>0);
+      const fetchedDraws=await mapLimit(contests,8,n=>fetchLotteryData(config.apiSlug,n,{preferMirror:true}));
+      const draws=fetchedDraws.filter(Boolean).map(x=>normalizeDraw(x.data)).filter(d=>d.contest&&d.numbers.length);
+      if(!draws.length) throw new Error('Nenhum concurso histórico foi carregado');
+      const mirrorCount=fetchedDraws.filter(x=>x?.source==='espelho').length;
+      sendJson(res,200,{ok:true,lottery:config,latest,draws,stats:analyzeHistory(draws,config),source:mirrorCount?'misto':'caixa',mirrorCount});
+    }catch(error){ sendJson(res,502,{ok:false,error:'Não foi possível montar o histórico agora.',detail:error.message}); }
+    return true;
+  }
   return false;
 }
 
@@ -68,4 +149,4 @@ const server=http.createServer(async (req,res)=>{
     await serveStatic(req,res,'/');
   }catch(error){ sendJson(res,500,{ok:false,error:'Erro interno.',detail:error.message}); }
 });
-server.listen(PORT,'0.0.0.0',()=>console.log(`Olho que Tudo Vê LV-002 em http://localhost:${PORT}`));
+server.listen(PORT,'0.0.0.0',()=>console.log(`Olho que Tudo Vê LV-003 em http://localhost:${PORT}`));

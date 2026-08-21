@@ -1,16 +1,16 @@
 export function normalizeDraw(draw) {
-  const numbers = (draw.listaDezenas || []).map(Number).filter(Number.isFinite);
-  const secondNumbers = (draw.listaDezenasSegundoSorteio || []).map(Number).filter(Number.isFinite);
+  const numbers = (draw.listaDezenas || draw.dezenas || []).map(Number).filter(Number.isFinite);
+  const secondNumbers = (draw.listaDezenasSegundoSorteio || draw.dezenasSegundoSorteio || []).map(Number).filter(Number.isFinite);
   return {
-    contest: Number(draw.numero),
-    date: draw.dataApuracao || '',
+    contest: Number(draw.numero ?? draw.concurso),
+    date: draw.dataApuracao || draw.data || '',
     numbers,
     secondNumbers,
     nextDate: draw.dataProximoConcurso || '',
     estimatedPrize: Number(draw.valorEstimadoProximoConcurso || 0),
-    accumulated: Boolean(draw.acumulado),
-    prizeTiers: draw.listaRateioPremio || [],
-    specialName: draw.nomeTimeCoracaoMesSorte || '',
+    accumulated: Boolean(draw.acumulado ?? draw.acumulou),
+    prizeTiers: draw.listaRateioPremio || draw.premiacoes || [],
+    specialName: draw.nomeTimeCoracaoMesSorte || draw.timeCoracao || draw.mesSorte || '',
     raw: draw
   };
 }

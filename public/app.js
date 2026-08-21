@@ -1,4 +1,4 @@
-const state = { lotteries: [], lottery: null, latest: null, history: [], stats: null, limit: 100, scanned: [], generated: [] };
+const state = { lotteries: [], lottery: null, latest: null, history: [], stats: null, limit: 20, scanned: [], generated: [] };
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const fmtMoney = n => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(Number(n||0));
@@ -13,32 +13,56 @@ function ballsHtml(numbers, hitSet){ return (numbers||[]).map(n=>`<span class="b
 function oddsText(value){ if(!value) return 'Cálculo especial'; return `1 em ${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(Math.round(value))}`; }
 
 async function init(){
+  bindEvents();
   try{
     const lotteries = await api('/api/lotteries'); state.lotteries = lotteries;
     $('#lotteryPicker').innerHTML = lotteries.map(l=>`<option value="${l.slug}">${l.name}</option>`).join('');
     const saved = localStorage.getItem('lotovision:lottery'); if(saved && lotteries.some(l=>l.slug===saved)) $('#lotteryPicker').value=saved;
-    await selectLottery($('#lotteryPicker').value);
+    selectLottery($('#lotteryPicker').value);
   }catch(e){ showStatus(e.message,'error'); }
-  bindEvents(); if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
 
-async function selectLottery(slug){
-  state.lottery = state.lotteries.find(l=>l.slug===slug) || state.lotteries[0]; localStorage.setItem('lotovision:lottery',state.lottery.slug); setAccent(state.lottery.accent);
+function selectLottery(slug){
+  state.lottery = state.lotteries.find(l=>l.slug===slug) || state.lotteries[0];
+  if(!state.lottery) return;
+  localStorage.setItem('lotovision:lottery',state.lottery.slug); setAccent(state.lottery.accent);
   $('#genPick').min=state.lottery.pickMin; $('#genPick').max=state.lottery.pickMax; $('#genPick').value=state.lottery.defaultPick;
   $('#manualHint').textContent=`${state.lottery.name}: digite entre ${state.lottery.pickMin} e ${state.lottery.pickMax} dezenas válidas.`;
-  renderGames(); showStatus('');
-  await Promise.all([loadLatest(), loadHistory(state.limit)]);
+  state.latest=null; state.history=[]; state.stats=null;
+  renderGames(); showStatus('Carregando resultados em segundo plano. Você já pode usar o menu.');
+  loadLatest(state.lottery.slug); loadHistory(state.limit,state.lottery.slug);
 }
 
-async function loadLatest(){
+async function loadLatest(slug=state.lottery?.slug){
+  if(!slug) return;
   try{
-    $('#heroTitle').textContent='Carregando resultado…'; const data=await api(`/api/results/${state.lottery.slug}/latest`); state.latest=data.result; renderLatest(); renderGames();
-  }catch(e){ showStatus(e.message,'error'); }
+    $('#heroTitle').textContent='Carregando resultado…';
+    const data=await api(`/api/results/${slug}/latest`);
+    if(state.lottery?.slug!==slug) return;
+    state.latest=data.result; renderLatest(); renderGames();
+    if(data.source==='espelho') showStatus('A CAIXA bloqueou a consulta do servidor neste momento. Exibindo a cópia de segurança do resultado; tente atualizar novamente depois.');
+    else showStatus('');
+  }catch(e){
+    if(state.lottery?.slug!==slug) return;
+    $('#heroTitle').textContent='Resultado temporariamente indisponível';
+    showStatus(`${e.message} O restante do programa continua disponível.`,'error');
+  }
 }
 function renderLatest(){ const r=state.latest; if(!r)return; $('#heroTitle').textContent=`${state.lottery.name} • Concurso ${r.contest}`; $('#heroMeta').textContent=`Sorteio de ${r.date}${r.accumulated?' • Acumulou':''}`; let html=ballsHtml(r.numbers); if(r.secondNumbers?.length) html+=`<span style="width:100%;font-size:10px;color:#8fa6be;margin-top:5px">2º SORTEIO</span>${ballsHtml(r.secondNumbers)}`; $('#latestBalls').innerHTML=html; $('#estimatedPrize').textContent=fmtMoney(r.estimatedPrize); $('#nextDraw').textContent=r.nextDate?`Próximo sorteio: ${r.nextDate}`:'Próximo sorteio não informado'; $('#metricOdds').textContent=oddsText(state.lottery.odds); }
 
-async function loadHistory(limit){
-  state.limit=Number(limit); $('#metricContests').textContent='…'; try{ const data=await api(`/api/history/${state.lottery.slug}?limit=${state.limit}`); state.history=data.draws; state.stats=data.stats; renderStats(); }catch(e){ showStatus(`${e.message} Você ainda pode usar seus jogos e a leitura por foto.`,'error'); }
+async function loadHistory(limit,slug=state.lottery?.slug){
+  if(!slug) return;
+  state.limit=Number(limit); $('#metricContests').textContent='…';
+  try{
+    const data=await api(`/api/history/${slug}?limit=${state.limit}`);
+    if(state.lottery?.slug!==slug) return;
+    state.history=data.draws; state.stats=data.stats; renderStats();
+  }catch(e){
+    if(state.lottery?.slug!==slug) return;
+    $('#metricContests').textContent='—';
+    if(!state.latest) showStatus(`${e.message} Você ainda pode usar Meus jogos, Ler por foto e Gerar jogos.`,'error');
+  }
 }
 function renderStats(){ const s=state.stats;if(!s)return; $('#metricContests').textContent=fmtNum(s.contests); $('#metricRepeat').textContent=s.avgRepeat.toFixed(1); $('#metricParity').textContent=`${s.evenPct.toFixed(0)}% / ${s.oddPct.toFixed(0)}%`; $('#statAvgSum').textContent=s.avgSum.toFixed(1); $('#statHot').textContent=pad(s.hot[0]?.number??0); $('#statHotSub').textContent=`${s.hot[0]?.frequency??0} vezes em ${s.contests}`; $('#statDelayed').textContent=pad(s.delayed[0]?.number??0); $('#statDelayedSub').textContent=`${s.delayed[0]?.delay??0} concursos sem sair`; renderRanks('#hotNumbers',s.hot,false); renderRanks('#delayedNumbers',s.delayed,true); const max=Math.max(...s.ranks.map(r=>r.frequency),1); $('#statsTable').innerHTML=s.ranks.map(r=>`<tr><td class="table-num">${pad(r.number)}</td><td>${r.frequency}</td><td>${r.pct.toFixed(1)}%</td><td>${r.delay}</td><td><div class="bar-inline"><div class="bar-mini"><span style="width:${(r.frequency/max)*100}%"></span></div></div></td></tr>`).join(''); }
 function renderRanks(sel,items,delay){ const max=Math.max(...items.map(x=>delay?x.delay:x.frequency),1); $(sel).innerHTML=items.map(x=>`<div class="rank-row"><div class="rank-num">${pad(x.number)}</div><div class="rank-track"><div class="rank-fill" style="width:${((delay?x.delay:x.frequency)/max)*100}%"></div></div><div class="rank-meta">${delay?`${x.delay} atraso`:`${x.frequency} vezes`}</div></div>`).join(''); }
@@ -64,7 +88,7 @@ function renderGenerated(){ $('#saveGenerated').classList.toggle('hidden',!state
 
 function switchView(view){ $$('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`)); $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view)); $('#sidebar').classList.remove('open'); window.scrollTo({top:0,behavior:'smooth'}); }
 function bindEvents(){
-  $('#lotteryPicker').addEventListener('change',e=>selectLottery(e.target.value)); $('#refreshBtn').addEventListener('click',()=>selectLottery(state.lottery.slug)); $('#menuBtn').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
+  $('#lotteryPicker').addEventListener('change',e=>selectLottery(e.target.value)); $('#refreshBtn').addEventListener('click',()=>{ if(state.lottery) selectLottery(state.lottery.slug); }); $('#menuBtn').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
   $$('.nav-item').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view))); $$('[data-go]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.go)));
   $$('#historyWindow button').forEach(b=>b.addEventListener('click',()=>{ $$('#historyWindow button').forEach(x=>x.classList.remove('active'));b.classList.add('active');loadHistory(b.dataset.limit); }));
   $('#addManualGame').addEventListener('click',()=>$('#manualDialog').showModal()); $('#saveManual').addEventListener('click',()=>{ const nums=parseNumbers($('#manualNumbers').value); if(nums.length<state.lottery.pickMin||nums.length>state.lottery.pickMax){showStatus(`Esse jogo precisa ter entre ${state.lottery.pickMin} e ${state.lottery.pickMax} dezenas válidas.`,'error');return;} addGames([nums]); $('#manualNumbers').value=''; $('#manualDialog').close();showStatus('Jogo salvo com sucesso.'); });
