@@ -1,8 +1,8 @@
 {
   "name": "olho-que-tudo-ve",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
-  "description": "Olho que Tudo Vê: painel premium responsivo de resultados, estatísticas, jogos e conferência por foto das Loterias CAIXA.",
+  "description": "Olho que Tudo Vê: loterias CAIXA, conferência por foto e análise histórica informativa LBR Brasília.",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -10,5 +10,7 @@
     "dev": "node --watch server.js",
     "test": "node --test"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

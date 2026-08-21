@@ -1,36 +1,34 @@
-# Olho que Tudo Vê — LV-012
+# Olho que Tudo Vê — LV-013
 
-Versão visual premium do painel de loterias, responsiva para computador e celular.
+Versão baseada na LV-012, mantendo loterias CAIXA, leitura por foto, jogos salvos e Conferência.
 
-## Principais mudanças da LV-012
+## Novidades da LV-013
 
-- Interface redesenhada para ficar próxima ao modelo visual aprovado: verde escuro, dourado, neon e cards coloridos.
-- Logo transparente, sem bloco/fundo quadrado.
-- Modalidades em atalhos no topo e seletor mobile.
-- Visão geral com último concurso, dezenas, próximo concurso e prêmio estimado.
-- Mais sorteados, menos sorteados e mais atrasados lado a lado.
-- Probabilidade matemática, gerador de jogos e leitura por foto em destaque.
-- Novas telas: Resultados, Comparador, Histórico e Configurações.
-- Menu liberado imediatamente, mesmo se a fonte de resultados estiver lenta.
-- Histórico inicial de 20 concursos para abrir mais rápido; opções 50/100/200/500 continuam disponíveis.
-- Consulta tenta a CAIXA e usa a API pública de contingência de Guidi quando necessário.
-- PWA/cache atualizado para LV-012.
+- Área **Jogo do Bicho → LBR Brasília/DF** ampliada.
+- Carregamento automático, em segundo plano, de até **1.000 extrações recentes** da LBR.
+- Base histórica é montada por páginas públicas informativas e atualizada periodicamente.
+- Filtros de análise: 100, 300, 500 ou 1.000 extrações.
+- Estatísticas separadas para:
+  - grupo/animal mais frequente no 1º prêmio;
+  - grupo/animal mais frequente do 1º ao 5º prêmio;
+  - grupos mais atrasados no 1º prêmio;
+  - dezenas mais frequentes considerando os cinco prêmios.
+- Lista das extrações recentes com os cinco primeiros prêmios.
+- Simulação estatística de 4 grupos para estudo: frequentes, atrasados, misto ou aleatório.
+- Consulta tradicional por dezena/centena/milhar e histórico pessoal continuam disponíveis.
 
-## Render
+## Fonte dos dados LBR
 
-Envie todo o conteúdo desta pasta para o mesmo repositório do GitHub. O Blueprint existente pode continuar sendo usado.
+O backend consulta páginas públicas informativas de resultados da LBR Brasília/DF, usando principalmente **Bancas do Bicho** e, para o dia atual quando necessário, **Bicho Certo**. Essas fontes não são a CAIXA e não devem ser apresentadas como resultado oficial da CAIXA.
 
-Depois do deploy, teste `/api/health`. A resposta deve conter `"version":"LV-012"`.
+A primeira montagem de 1.000 extrações pode levar algum tempo. O endpoint retorna imediatamente o estado de carregamento e a interface consulta novamente em segundo plano até a base ficar pronta.
 
-Projeto independente e não afiliado à CAIXA.
+## Aviso
 
+A área de Jogo do Bicho é informativa e para análise/registro pessoal. O aplicativo não recebe apostas, saldo, Pix ou pagamentos. Frequência e atraso descrevem o histórico e não aumentam a probabilidade futura.
 
-## Correções principais da LV-012
-- Corrige mistura de HTML novo com CSS antigo usando URLs versionadas e limpeza de cache/service worker.
-- CSS e JavaScript passam a ser servidos sem cache no navegador durante esta fase.
-- A busca de resultados usa CAIXA como fonte principal e uma API pública alternativa como contingência.
-- O sistema continua utilizável mesmo se uma fonte estiver temporariamente fora do ar.
+## Deploy
 
+Suba todo o conteúdo desta pasta por cima da versão anterior no mesmo repositório. O Render pode fazer o redeploy automaticamente.
 
-## Jogo do Bicho (LV-012)
-Área informativa para consulta dos 25 grupos, identificação por final de dezena/centena/milhar e registros pessoais armazenados localmente. Não recebe apostas, valores ou pagamentos.
+Depois do deploy, confira `/api/health`. Deve aparecer `"version":"LV-013"`.
