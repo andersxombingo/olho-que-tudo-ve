@@ -1,4 +1,33 @@
 const state={lotteries:[],lottery:null,latest:null,history:[],stats:null,limit:20,scanned:[],generated:[],source:null,conferenceResult:null};
+const BICHO_GROUPS=[
+  {group:1,animal:'Avestruz',icon:'🪶',nums:[1,2,3,4]},
+  {group:2,animal:'Águia',icon:'🦅',nums:[5,6,7,8]},
+  {group:3,animal:'Burro',icon:'🫏',nums:[9,10,11,12]},
+  {group:4,animal:'Borboleta',icon:'🦋',nums:[13,14,15,16]},
+  {group:5,animal:'Cachorro',icon:'🐕',nums:[17,18,19,20]},
+  {group:6,animal:'Cabra',icon:'🐐',nums:[21,22,23,24]},
+  {group:7,animal:'Carneiro',icon:'🐏',nums:[25,26,27,28]},
+  {group:8,animal:'Camelo',icon:'🐪',nums:[29,30,31,32]},
+  {group:9,animal:'Cobra',icon:'🐍',nums:[33,34,35,36]},
+  {group:10,animal:'Coelho',icon:'🐇',nums:[37,38,39,40]},
+  {group:11,animal:'Cavalo',icon:'🐎',nums:[41,42,43,44]},
+  {group:12,animal:'Elefante',icon:'🐘',nums:[45,46,47,48]},
+  {group:13,animal:'Galo',icon:'🐓',nums:[49,50,51,52]},
+  {group:14,animal:'Gato',icon:'🐈',nums:[53,54,55,56]},
+  {group:15,animal:'Jacaré',icon:'🐊',nums:[57,58,59,60]},
+  {group:16,animal:'Leão',icon:'🦁',nums:[61,62,63,64]},
+  {group:17,animal:'Macaco',icon:'🐒',nums:[65,66,67,68]},
+  {group:18,animal:'Porco',icon:'🐖',nums:[69,70,71,72]},
+  {group:19,animal:'Pavão',icon:'🦚',nums:[73,74,75,76]},
+  {group:20,animal:'Peru',icon:'🦃',nums:[77,78,79,80]},
+  {group:21,animal:'Touro',icon:'🐂',nums:[81,82,83,84]},
+  {group:22,animal:'Tigre',icon:'🐅',nums:[85,86,87,88]},
+  {group:23,animal:'Urso',icon:'🐻',nums:[89,90,91,92]},
+  {group:24,animal:'Veado',icon:'🦌',nums:[93,94,95,96]},
+  {group:25,animal:'Vaca',icon:'🐄',nums:[97,98,99,0]}
+];
+const BICHO_STORAGE='olho:bicho:records';
+
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmtMoney=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(Number(n||0));
 const fmtNum=n=>new Intl.NumberFormat('pt-BR').format(Math.round(Number(n||0))); const pad=n=>String(n).padStart(2,'0');
@@ -6,7 +35,7 @@ const storageKey=()=>`olho:games:${state.lottery?.slug||'lotofacil'}`;
 function nowText(){return new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}
 async function api(url,timeout=15000){const controller=new AbortController();const t=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch(url,{signal:controller.signal});const data=await r.json();if(!r.ok||data.ok===false)throw new Error(data.error||'Falha ao carregar');return data}finally{clearTimeout(t)}}
 function showStatus(msg,type=''){const el=$('#statusBar');el.textContent=msg;el.className=`status-bar ${type}`;if(!msg)el.classList.add('hidden')}
-function setConnection(ok,text,source=''){const bar=$('#connectionBar');bar.classList.toggle('error',!ok);$('#connectionText').textContent=text;$('#lastUpdate').textContent=`${source?source+' • ':''}${nowText()} • LV-010`;$('#sidebarSource').textContent=ok?'● Conectado':'● Parcial';}
+function setConnection(ok,text,source=''){const bar=$('#connectionBar');bar.classList.toggle('error',!ok);$('#connectionText').textContent=text;$('#lastUpdate').textContent=`${source?source+' • ':''}${nowText()} • LV-012`;$('#sidebarSource').textContent=ok?'● Conectado':'● Parcial';}
 function setAccent(color){document.documentElement.style.setProperty('--accent',color)}
 function ballsHtml(numbers,hitSet){return(numbers||[]).map(n=>`<span class="ball" ${hitSet?.has(Number(n))?'style="outline:2px solid #39f39b"':''}>${pad(n)}</span>`).join('')}
 function oddsText(value){if(!value)return'Cálculo especial';return`1 em ${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(Math.round(value))}`}
@@ -19,13 +48,15 @@ function bindEvents(){
   $('#addManualGame').addEventListener('click',()=>$('#manualDialog').showModal()); $('#closeManual').addEventListener('click',()=>$('#manualDialog').close()); $('#cancelManual').addEventListener('click',()=>$('#manualDialog').close()); $('#saveManual').addEventListener('click',saveManualGame);
   $('#photoInput').addEventListener('change',e=>scanFiles([...e.target.files])); $('#saveScanned').addEventListener('click',saveScannedGames); $('#generateBtn').addEventListener('click',generateGames); $('#saveGenerated').addEventListener('click',saveAllGenerated); $('#conferenceBtn').addEventListener('click',runConference); $('#conferenceContest').addEventListener('keydown',e=>{if(e.key==='Enter')runConference()});
   $('#contestSearchBtn').addEventListener('click',searchContest); $('#contestSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchContest()}); $('#compareBtn').addEventListener('click',compareGames); $('#clearGamesBtn').addEventListener('click',()=>{if(confirm('Apagar todos os jogos desta modalidade neste aparelho?'))saveGames([])});
+  $('#bichoLookupBtn').addEventListener('click',lookupBicho); $('#bichoNumber').addEventListener('keydown',e=>{if(e.key==='Enter')lookupBicho()}); $('#bichoFilter').addEventListener('input',renderBichoGroups); $('#bichoSaveRecord').addEventListener('click',saveBichoRecord);
+  $('#bichoRecords').addEventListener('click',e=>{const id=e.target.closest('[data-delete-bicho]')?.dataset.deleteBicho;if(id)deleteBichoRecord(id)});
   $('#compactBtn').addEventListener('click',toggleCompact); $('#compactToggle').addEventListener('change',e=>setCompact(e.target.checked));
 }
 async function purgeOldAppCache(){
   try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } }catch{}
   try{ if('caches' in window){ const keys=await caches.keys(); await Promise.all(keys.filter(k=>k.includes('olho-que-tudo-ve')).map(k=>caches.delete(k))); } }catch{}
 }
-async function init(){bindEvents();setCompact(localStorage.getItem('olho:compact')==='1');purgeOldAppCache();try{const lotteries=await api('/api/lotteries',5000);state.lotteries=lotteries;renderLotterySelectors();const saved=localStorage.getItem('olho:lottery');const slug=saved&&lotteries.some(l=>l.slug===saved)?saved:'lotofacil';$('#lotteryPicker').value=slug;selectLottery(slug)}catch(e){setConnection(false,'Falha ao iniciar a lista de modalidades');showStatus(e.message,'error')}}
+async function init(){bindEvents();renderBichoGroups();renderBichoRecords();setCompact(localStorage.getItem('olho:compact')==='1');purgeOldAppCache();try{const lotteries=await api('/api/lotteries',5000);state.lotteries=lotteries;renderLotterySelectors();const saved=localStorage.getItem('olho:lottery');const slug=saved&&lotteries.some(l=>l.slug===saved)?saved:'lotofacil';$('#lotteryPicker').value=slug;selectLottery(slug)}catch(e){setConnection(false,'Falha ao iniciar a lista de modalidades');showStatus(e.message,'error')}}
 function renderLotterySelectors(){const html=state.lotteries.map(l=>`<option value="${l.slug}">${l.name}</option>`).join('');const picker=$('#lotteryPicker');if(picker)picker.innerHTML=html}
 function markLotteryTabs(){$$('.lottery-tab').forEach(b=>b.classList.toggle('active',b.dataset.lottery===state.lottery.slug))}
 async function selectLottery(slug){state.lottery=state.lotteries.find(l=>l.slug===slug)||state.lotteries[0];if(!state.lottery)return;localStorage.setItem('olho:lottery',state.lottery.slug);$('#lotteryPicker').value=state.lottery.slug;setAccent(state.lottery.accent);markLotteryTabs();$('#genPick').min=state.lottery.pickMin;$('#genPick').max=state.lottery.pickMax;$('#genPick').value=state.lottery.defaultPick;$('#manualHint').textContent=`${state.lottery.name}: digite entre ${state.lottery.pickMin} e ${state.lottery.pickMax} dezenas válidas.`;state.latest=null;state.stats=null;state.conferenceResult=null;$('#conferenceContest').value='';renderGames();renderConference();renderLoading();showStatus('');setConnection(true,`Carregando ${state.lottery.name}...`);loadLatest();loadHistory(state.limit)}
@@ -63,7 +94,17 @@ function generateGames(){const cfg=state.lottery,amount=Math.max(1,Math.min(500,
 function renderGenerated(){const savedKeys=new Set(getGames().map(g=>gameKey(g.numbers)));$('#generatedList').innerHTML=state.generated.map((g,i)=>{const saved=savedKeys.has(gameKey(g));return`<div class="generated-row ${saved?'generated-saved':''}"><span class="generated-number">#${i+1}</span><div class="balls">${ballsHtml(g)}</div><button class="${saved?'secondary':'primary'} generated-save" data-save-generated-index="${i}" ${saved?'disabled':''}>${saved?'✓ Salvo':'💾 Salvar'}</button></div>`}).join('')||'<p class="muted">Nenhuma combinação gerada.</p>'}
 function saveGeneratedOne(index){const game=state.generated[index];if(!game)return;const added=addGames([game],'generator');renderGenerated();showStatus(added?'Jogo salvo. Ele já está disponível em Meus Jogos e Conferência.':'Esse jogo já estava salvo.');}
 function saveAllGenerated(){const added=addGames(state.generated,'generator');renderGenerated();showStatus(added?`${added} jogo(s) salvo(s). Eles já estão na Conferência.`:'Todos esses jogos já estavam salvos.');if(added)switchView('conference')}
+function bichoFromValue(value){const digits=String(value??'').replace(/\D/g,'');if(!digits)return null;const ending=Number(digits.slice(-2));const group=ending===0?25:Math.ceil(ending/4);return{digits,ending,item:BICHO_GROUPS[group-1]}}
+function bichoNumsText(item){return item.nums.map(n=>String(n).padStart(2,'0')).join(' • ')}
+function lookupBicho(){const found=bichoFromValue($('#bichoNumber').value);const box=$('#bichoLookupResult');if(!found){box.className='bicho-result bicho-result-error';box.innerHTML='<span class="bicho-big-icon">?</span><div><strong>Digite pelo menos um número</strong><small>Ex.: 47, 347 ou 2584</small></div>';return}const {digits,ending,item}=found;box.className='bicho-result';box.innerHTML=`<span class="bicho-big-icon">${item.icon}</span><div><span class="eyebrow">FINAL ${String(ending).padStart(2,'0')}</span><strong>Grupo ${String(item.group).padStart(2,'0')} • ${item.animal}</strong><small>Dezenas do grupo: ${bichoNumsText(item)}${digits.length>2?` • número consultado: ${digits}`:''}</small></div>`}
+function renderBichoGroups(){const host=$('#bichoGroups');if(!host)return;const q=($('#bichoFilter')?.value||'').trim().toLocaleLowerCase('pt-BR');const list=BICHO_GROUPS.filter(x=>!q||x.animal.toLocaleLowerCase('pt-BR').includes(q)||String(x.group).includes(q)||x.nums.some(n=>String(n).padStart(2,'0').includes(q)));host.innerHTML=list.map(x=>`<article class="bicho-group-card"><span class="bicho-animal-icon">${x.icon}</span><div><small>GRUPO ${String(x.group).padStart(2,'0')}</small><strong>${x.animal}</strong><span>${bichoNumsText(x)}</span></div></article>`).join('')||'<p class="muted">Nenhum grupo encontrado.</p>'}
+function getBichoRecords(){try{return JSON.parse(localStorage.getItem(BICHO_STORAGE)||'[]')}catch{return[]}}
+function saveBichoRecords(items){localStorage.setItem(BICHO_STORAGE,JSON.stringify(items));renderBichoRecords()}
+function saveBichoRecord(){const raw=$('#bichoRecordNumber').value.trim(),found=bichoFromValue(raw),note=$('#bichoRecordNote').value.trim();if(!found){showStatus('Digite um número válido para salvar o registro.','error');return}const items=getBichoRecords();items.unshift({id:`b-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,number:found.digits,ending:found.ending,group:found.item.group,animal:found.item.animal,icon:found.item.icon,note,createdAt:new Date().toISOString()});saveBichoRecords(items.slice(0,300));$('#bichoRecordNumber').value='';$('#bichoRecordNote').value='';showStatus('Registro pessoal salvo neste aparelho.')}
+function deleteBichoRecord(id){saveBichoRecords(getBichoRecords().filter(x=>x.id!==id))}
+function renderBichoRecords(){const host=$('#bichoRecords'),items=getBichoRecords();if(!host)return;$('#bichoRecordCount').textContent=items.length;if(!items.length){host.innerHTML='<p class="muted">Nenhum registro salvo.</p>';return}const fmt=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});host.innerHTML=items.map(x=>`<article class="bicho-record-row"><span class="bicho-record-icon">${x.icon||'🐾'}</span><div class="bicho-record-main"><strong>${x.number}</strong><span>Final ${String(x.ending).padStart(2,'0')} • Grupo ${String(x.group).padStart(2,'0')} • ${x.animal}</span>${x.note?`<small>${escapeHtml(x.note)}</small>`:''}</div><div class="bicho-record-side"><small>${fmt.format(new Date(x.createdAt))}</small><button class="text-btn danger" data-delete-bicho="${x.id}">Excluir</button></div></article>`).join('')}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function compareGames(){const a=parseNumbers($('#compareA').value),b=parseNumbers($('#compareB').value),setB=new Set(b),common=a.filter(n=>setB.has(n));$('#compareResult').innerHTML=`<b>${common.length} dezena(s) em comum</b><div class="balls" style="margin-top:10px">${ballsHtml(common)}</div>`}
-function switchView(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#sidebar').classList.remove('open');if(view==='history')renderHistory();if(view==='results'&&state.latest)renderResultDetail(state.latest);if(view==='conference')renderConference();window.scrollTo({top:0,behavior:'smooth'})}
+function switchView(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#sidebar').classList.remove('open');if(view==='history')renderHistory();if(view==='results'&&state.latest)renderResultDetail(state.latest);if(view==='conference')renderConference();if(view==='bicho'){renderBichoGroups();renderBichoRecords()}window.scrollTo({top:0,behavior:'smooth'})}
 function setCompact(on){document.body.classList.toggle('compact',on);localStorage.setItem('olho:compact',on?'1':'0');$('#compactToggle').checked=on}function toggleCompact(){setCompact(!document.body.classList.contains('compact'))}
 document.addEventListener('DOMContentLoaded',init);
