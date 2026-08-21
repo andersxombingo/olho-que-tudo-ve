@@ -6,11 +6,11 @@ const storageKey=()=>`olho:games:${state.lottery?.slug||'lotofacil'}`;
 function nowText(){return new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}
 async function api(url,timeout=15000){const controller=new AbortController();const t=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch(url,{signal:controller.signal});const data=await r.json();if(!r.ok||data.ok===false)throw new Error(data.error||'Falha ao carregar');return data}finally{clearTimeout(t)}}
 function showStatus(msg,type=''){const el=$('#statusBar');el.textContent=msg;el.className=`status-bar ${type}`;if(!msg)el.classList.add('hidden')}
-function setConnection(ok,text,source=''){const bar=$('#connectionBar');bar.classList.toggle('error',!ok);$('#connectionText').textContent=text;$('#lastUpdate').textContent=`${source?source+' • ':''}${nowText()} • LV-004`;$('#sidebarSource').textContent=ok?'● Conectado':'● Parcial';}
+function setConnection(ok,text,source=''){const bar=$('#connectionBar');bar.classList.toggle('error',!ok);$('#connectionText').textContent=text;$('#lastUpdate').textContent=`${source?source+' • ':''}${nowText()} • LV-005`;$('#sidebarSource').textContent=ok?'● Conectado':'● Parcial';}
 function setAccent(color){document.documentElement.style.setProperty('--accent',color)}
 function ballsHtml(numbers,hitSet){return(numbers||[]).map(n=>`<span class="ball" ${hitSet?.has(Number(n))?'style="outline:2px solid #39f39b"':''}>${pad(n)}</span>`).join('')}
 function oddsText(value){if(!value)return'Cálculo especial';return`1 em ${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(Math.round(value))}`}
-function sourceLabel(source){return source==='caixa'?'CAIXA':source==='guidi'?'API de contingência':'Dados carregados'}
+function sourceLabel(source){if(source==='caixa')return 'CAIXA';if(source==='alternativa')return 'API reserva';if(source==='contingencia')return 'API de contingência';return source||'Dados carregados'}
 
 function bindEvents(){
   $('#lotteryPicker').addEventListener('change',e=>selectLottery(e.target.value)); $('#refreshBtn').addEventListener('click',()=>state.lottery&&selectLottery(state.lottery.slug)); $('#menuBtn').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
@@ -21,7 +21,11 @@ function bindEvents(){
   $('#contestSearchBtn').addEventListener('click',searchContest); $('#contestSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchContest()}); $('#compareBtn').addEventListener('click',compareGames); $('#clearGamesBtn').addEventListener('click',()=>{if(confirm('Apagar todos os jogos desta modalidade neste aparelho?'))saveGames([])});
   $('#compactBtn').addEventListener('click',toggleCompact); $('#compactToggle').addEventListener('change',e=>setCompact(e.target.checked));
 }
-async function init(){bindEvents();setCompact(localStorage.getItem('olho:compact')==='1');if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});try{const lotteries=await api('/api/lotteries',5000);state.lotteries=lotteries;renderLotterySelectors();const saved=localStorage.getItem('olho:lottery');const slug=saved&&lotteries.some(l=>l.slug===saved)?saved:'lotofacil';$('#lotteryPicker').value=slug;selectLottery(slug)}catch(e){setConnection(false,'Falha ao iniciar a lista de modalidades');showStatus(e.message,'error')}}
+async function purgeOldAppCache(){
+  try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } }catch{}
+  try{ if('caches' in window){ const keys=await caches.keys(); await Promise.all(keys.filter(k=>k.includes('olho-que-tudo-ve')).map(k=>caches.delete(k))); } }catch{}
+}
+async function init(){bindEvents();setCompact(localStorage.getItem('olho:compact')==='1');purgeOldAppCache();try{const lotteries=await api('/api/lotteries',5000);state.lotteries=lotteries;renderLotterySelectors();const saved=localStorage.getItem('olho:lottery');const slug=saved&&lotteries.some(l=>l.slug===saved)?saved:'lotofacil';$('#lotteryPicker').value=slug;selectLottery(slug)}catch(e){setConnection(false,'Falha ao iniciar a lista de modalidades');showStatus(e.message,'error')}}
 function renderLotterySelectors(){const html=state.lotteries.map(l=>`<option value="${l.slug}">${l.name}</option>`).join('');$('#lotteryPicker').innerHTML=html;$('#lotteryTabs').innerHTML=state.lotteries.map(l=>`<button class="lottery-tab" data-lottery="${l.slug}">${l.name}</button>`).join('')}
 function markLotteryTabs(){$$('.lottery-tab').forEach(b=>b.classList.toggle('active',b.dataset.lottery===state.lottery.slug))}
 async function selectLottery(slug){state.lottery=state.lotteries.find(l=>l.slug===slug)||state.lotteries[0];if(!state.lottery)return;localStorage.setItem('olho:lottery',state.lottery.slug);$('#lotteryPicker').value=state.lottery.slug;setAccent(state.lottery.accent);markLotteryTabs();$('#genPick').min=state.lottery.pickMin;$('#genPick').max=state.lottery.pickMax;$('#genPick').value=state.lottery.defaultPick;$('#manualHint').textContent=`${state.lottery.name}: digite entre ${state.lottery.pickMin} e ${state.lottery.pickMax} dezenas válidas.`;state.latest=null;state.stats=null;renderGames();renderLoading();showStatus('');setConnection(true,`Carregando ${state.lottery.name}...`);loadLatest();loadHistory(state.limit)}

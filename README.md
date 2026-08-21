@@ -1,8 +1,8 @@
-# Olho que Tudo Vê — LV-004
+# Olho que Tudo Vê — LV-005
 
 Versão visual premium do painel de loterias, responsiva para computador e celular.
 
-## Principais mudanças da LV-004
+## Principais mudanças da LV-005
 
 - Interface redesenhada para ficar próxima ao modelo visual aprovado: verde escuro, dourado, neon e cards coloridos.
 - Logo transparente, sem bloco/fundo quadrado.
@@ -14,12 +14,19 @@ Versão visual premium do painel de loterias, responsiva para computador e celul
 - Menu liberado imediatamente, mesmo se a fonte de resultados estiver lenta.
 - Histórico inicial de 20 concursos para abrir mais rápido; opções 50/100/200/500 continuam disponíveis.
 - Consulta tenta a CAIXA e usa a API pública de contingência de Guidi quando necessário.
-- PWA/cache atualizado para LV-004.
+- PWA/cache atualizado para LV-005.
 
 ## Render
 
 Envie todo o conteúdo desta pasta para o mesmo repositório do GitHub. O Blueprint existente pode continuar sendo usado.
 
-Depois do deploy, teste `/api/health`. A resposta deve conter `"version":"LV-004"`.
+Depois do deploy, teste `/api/health`. A resposta deve conter `"version":"LV-005"`.
 
 Projeto independente e não afiliado à CAIXA.
+
+
+## Correções principais da LV-005
+- Corrige mistura de HTML novo com CSS antigo usando URLs versionadas e limpeza de cache/service worker.
+- CSS e JavaScript passam a ser servidos sem cache no navegador durante esta fase.
+- A busca de resultados usa CAIXA como fonte principal e uma API pública alternativa como contingência.
+- O sistema continua utilizável mesmo se uma fonte estiver temporariamente fora do ar.
