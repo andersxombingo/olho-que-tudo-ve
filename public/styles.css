@@ -3,3 +3,65 @@
 @media(max-width:1180px){.metrics-five{grid-template-columns:repeat(3,minmax(0,1fr))}.metrics-five .metric-card:nth-child(n+4){grid-column:span 1}.rank-three,.action-three{grid-template-columns:1fr 1fr}.rank-three>*:last-child,.action-three>*:last-child{grid-column:1/-1}.hero{grid-template-columns:1fr}.hero-side{grid-template-columns:1fr 1fr}.loaded-bar{grid-template-columns:auto 1fr auto}.load-track{grid-column:2/4}}
 @media(max-width:820px){.app-shell{display:block}.sidebar{position:fixed;left:-270px;top:0;width:260px;height:100vh;z-index:20;transition:left .2s}.sidebar.open{left:0}.main{padding:10px}.menu-btn{display:block}.brand-logo{width:170px;height:170px}.lottery-tabs{order:3;width:100%;flex-basis:100%}.topbar{flex-wrap:wrap}.lottery-picker-wrap{flex:1}.metrics-five,.rank-three,.action-three,.grid.two,.grid.three,.scan-layout{grid-template-columns:1fr 1fr}.hero{padding:14px}.hero-side{grid-template-columns:1fr 1fr}.rank-three>*:last-child,.action-three>*:last-child{grid-column:1/-1}.history-list{grid-template-columns:1fr}.prize-tiers{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.main{padding:8px}.top-actions{margin-left:auto}.lottery-picker{font-size:15px}.connection-bar small{display:none}.hero{grid-template-columns:1fr}.hero-title-row{align-items:flex-start}.lottery-symbol{font-size:36px}.hero h1{font-size:22px}.hero-side{grid-template-columns:1fr 1fr}.hero-mini{min-height:88px;padding:10px}.hero-mini strong{font-size:18px}.ball{width:35px;height:35px;font-size:13px}.metrics-five,.rank-three,.action-three,.grid.two,.grid.three,.scan-layout{grid-template-columns:1fr}.rank-three>*:last-child,.action-three>*:last-child{grid-column:auto}.metric-card{min-height:78px}.rank-card{min-height:auto}.rank-row{grid-template-columns:24px 34px minmax(0,1fr) 48px}.loaded-bar{grid-template-columns:auto 1fr auto}.load-track{grid-column:1/-1}.page-head{align-items:stretch;flex-direction:column}.contest-search{width:100%}.contest-search input{flex:1;width:auto}.compare-card{grid-template-columns:1fr}.prize-tiers{grid-template-columns:1fr}.game-card{flex-direction:column}.hero-balls{gap:6px}}
+
+/* LV-006 readability + logo cleanup */
+body{font-size:15px}
+.brand{padding-bottom:10px}
+.brand-logo{width:160px;height:160px;background:transparent!important;display:block;margin:0 auto}
+.brand-subtitle{margin-top:6px;line-height:1.35;font-size:12px;letter-spacing:.11em}
+.nav-item{font-size:15px;padding:12px 13px}
+.nav-item em{font-size:10px}
+.official-box b{font-size:18px;line-height:1.2}
+.official-box small,.official-box strong,.version{font-size:12px;line-height:1.4}
+.eyebrow{font-size:11px}
+.lottery-picker{font-size:19px}
+.lottery-tab{font-size:14px;padding:10px 14px}
+.connection-bar,.status-bar{font-size:13px}
+.hero h1{font-size:36px}
+.contest-chip{font-size:14px;padding:7px 13px}
+.hero p{font-size:14px;line-height:1.45}
+.ball{font-size:16px}
+.metric-card span{font-size:12px}
+.metric-card strong{font-size:25px}
+.metric-card small{font-size:11px;line-height:1.35}
+.rank-head h2{font-size:18px}
+.rank-head button,.text-btn{font-size:12px}
+.rank-row{font-size:12px;min-height:34px}
+.rank-num{width:32px;height:32px}
+.action-card h3{font-size:19px}
+.action-card h3 small{font-size:11px}
+.action-card p{font-size:12px;line-height:1.45}
+.loaded-bar{font-size:12px}
+.page-head h1{font-size:34px}
+.page-head p{font-size:13px;line-height:1.5}
+.panel-head h2{font-size:22px}
+.panel-head p{font-size:12px}
+table{font-size:12px}
+th,td{padding:10px}
+.game-meta,.hit-badge,.badge,label,input,select,textarea,.upload-card p,.upload-card small,.muted,.history-item small{font-size:12px}
+input,select,textarea,button{font-size:14px}
+.history-item h3{font-size:15px}
+.footer,footer{font-size:11px}
+@media(max-width:820px){
+  .brand-logo{width:148px;height:148px}
+  .brand-subtitle{font-size:11px;margin-top:8px}
+  .nav-item{font-size:14px}
+}
+@media(max-width:560px){
+  body{font-size:14px}
+  .brand-logo{width:138px;height:138px}
+  .lottery-picker{font-size:17px}
+  .hero h1{font-size:29px}
+  .page-head h1{font-size:28px}
+  .metric-card strong{font-size:22px}
+  .action-card h3{font-size:17px}
+}
+
+/* LV-007: remove top modality tabs, keep only left selector */
+.lottery-tabs{display:none!important}
+.topbar{align-items:flex-start}
+.lottery-picker-wrap{min-width:210px}
+@media(max-width:820px){
+  .topbar{flex-wrap:wrap}
+  .lottery-picker-wrap{flex:1;min-width:180px}
+}

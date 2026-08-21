@@ -6,7 +6,7 @@ const storageKey=()=>`olho:games:${state.lottery?.slug||'lotofacil'}`;
 function nowText(){return new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}
 async function api(url,timeout=15000){const controller=new AbortController();const t=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch(url,{signal:controller.signal});const data=await r.json();if(!r.ok||data.ok===false)throw new Error(data.error||'Falha ao carregar');return data}finally{clearTimeout(t)}}
 function showStatus(msg,type=''){const el=$('#statusBar');el.textContent=msg;el.className=`status-bar ${type}`;if(!msg)el.classList.add('hidden')}
-function setConnection(ok,text,source=''){const bar=$('#connectionBar');bar.classList.toggle('error',!ok);$('#connectionText').textContent=text;$('#lastUpdate').textContent=`${source?source+' • ':''}${nowText()} • LV-005`;$('#sidebarSource').textContent=ok?'● Conectado':'● Parcial';}
+function setConnection(ok,text,source=''){const bar=$('#connectionBar');bar.classList.toggle('error',!ok);$('#connectionText').textContent=text;$('#lastUpdate').textContent=`${source?source+' • ':''}${nowText()} • LV-007`;$('#sidebarSource').textContent=ok?'● Conectado':'● Parcial';}
 function setAccent(color){document.documentElement.style.setProperty('--accent',color)}
 function ballsHtml(numbers,hitSet){return(numbers||[]).map(n=>`<span class="ball" ${hitSet?.has(Number(n))?'style="outline:2px solid #39f39b"':''}>${pad(n)}</span>`).join('')}
 function oddsText(value){if(!value)return'Cálculo especial';return`1 em ${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(Math.round(value))}`}

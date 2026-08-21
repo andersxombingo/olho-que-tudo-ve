@@ -45,7 +45,7 @@ async function specific(slug,contest){
 async function mapLimit(items,limit,mapper){const out=new Array(items.length);let cursor=0;async function worker(){while(cursor<items.length){const i=cursor++;try{out[i]=await mapper(items[i],i);}catch{out[i]=null;}}}await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));return out;}
 async function serveStatic(req,res,urlPath){let rel=urlPath==='/'?'index.html':urlPath.replace(/^\/+/,''),target=path.resolve(PUBLIC_DIR,rel);if(!target.startsWith(PUBLIC_DIR))return false;try{const stat=await fs.stat(target);if(!stat.isFile())return false;const body=await fs.readFile(target),ext=path.extname(target).toLowerCase();const noCache=['.html','.css','.js','.webmanifest'].includes(ext)||path.basename(target)==='sw.js';res.writeHead(200,{'content-type':MIME[ext]||'application/octet-stream','cache-control':noCache?'no-store, no-cache, must-revalidate':'public, max-age=86400','pragma':noCache?'no-cache':undefined,'expires':noCache?'0':undefined});res.end(body);return true;}catch{return false;}}
 async function handleApi(req,res,pathname,searchParams){
-  if(pathname==='/api/health'){sendJson(res,200,{ok:true,version:'LV-005'});return true;}
+  if(pathname==='/api/health'){sendJson(res,200,{ok:true,version:'LV-007'});return true;}
   if(pathname==='/api/lotteries'){sendJson(res,200,Object.values(LOTTERIES).map(l=>({...l,odds:jackpotOdds(l)})));return true;}
   let m=pathname.match(/^\/api\/results\/([^/]+)\/latest$/);
   if(m){try{const config=getLottery(m[1]),f=await bestLatest(config.apiSlug);sendJson(res,200,{ok:true,lottery:config,result:normalizeDraw(f.data),source:f.source});}catch(e){sendJson(res,502,{ok:false,error:'Não foi possível consultar o resultado agora.',detail:e.message});}return true;}
@@ -56,4 +56,4 @@ async function handleApi(req,res,pathname,searchParams){
   return false;
 }
 const server=http.createServer(async(req,res)=>{try{if(req.method!=='GET'){sendJson(res,405,{ok:false,error:'Método não permitido.'});return;}const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);if(url.pathname.startsWith('/api/')){const handled=await handleApi(req,res,url.pathname,url.searchParams);if(!handled)sendJson(res,404,{ok:false,error:'Rota não encontrada.'});return;}if(await serveStatic(req,res,url.pathname))return;await serveStatic(req,res,'/');}catch(e){sendJson(res,500,{ok:false,error:'Erro interno.',detail:e.message});}});
-server.listen(PORT,'0.0.0.0',()=>console.log(`Olho que Tudo Vê LV-005 em http://localhost:${PORT}`));
+server.listen(PORT,'0.0.0.0',()=>console.log(`Olho que Tudo Vê LV-007 em http://localhost:${PORT}`));
