@@ -1,4 +1,4 @@
-# Olho que Tudo Vê — LV-015
+# Olho que Tudo Vê — LV-016
 
 Atualização construída sobre a LV-013.
 
@@ -20,4 +20,9 @@ A fonte é informativa e de terceiros. O app não recebe, intermedeia nem proces
 
 Suba o conteúdo desta pasta por cima dos arquivos do mesmo repositório no GitHub. O Render deve redeployar automaticamente.
 
-Depois do deploy, abra `/api/health` e confirme `"version":"LV-015"`.
+Depois do deploy, abra `/api/health` e confirme `"version":"LV-016"`.
+
+
+## LV-016
+- Adiciona **Baixar relatório** em Gerar Jogos.
+- Exporta CSV com modalidade, data/hora, estratégia, quantidade, dezenas de cada jogo e indicação se o jogo já foi salvo no app.
