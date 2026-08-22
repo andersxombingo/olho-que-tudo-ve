@@ -18,7 +18,7 @@ const CAIXA='https://servicebus2.caixa.gov.br/portaldeloterias/api';
 const ALT='https://loteriascaixa-api.herokuapp.com/api';
 const GUIDI='https://api.guidi.dev.br/loteria';
 
-const APP_VERSION='LV-018';
+const APP_VERSION='LV-019';
 const ADMIN_USER=process.env.ADMIN_USER||'admin';
 const ADMIN_PASSWORD_HASH=process.env.ADMIN_PASSWORD
   ?crypto.createHash('sha256').update(process.env.ADMIN_PASSWORD).digest('hex')
