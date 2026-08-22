@@ -1,4 +1,4 @@
-# Olho que Tudo Vê — LV-019
+# Olho que Tudo Vê — LV-020
 
 Atualização construída sobre a LV-017.
 
@@ -20,10 +20,10 @@ A fonte é informativa e de terceiros. O app não recebe, intermedeia nem proces
 
 Suba o conteúdo desta pasta por cima dos arquivos do mesmo repositório no GitHub. O Render deve redeployar automaticamente.
 
-Depois do deploy, abra `/api/health` e confirme `"version":"LV-019"`.
+Depois do deploy, abra `/api/health` e confirme `"version":"LV-020"`.
 
 
-## LV-019
+## LV-020
 
 - Adiciona tela de **login obrigatório** antes de abrir o app.
 - Conta padrão: usuário `admin`; a senha é validada somente no servidor e não fica exposta no JavaScript do navegador.
