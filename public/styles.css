@@ -197,6 +197,16 @@ input,select,textarea,button{font-size:14px}
   .menu-btn{position:relative;z-index:10}
 }
 
-/* LV-016 — relatório dos jogos gerados */
+/* LV-018 — relatório dos jogos gerados */
 .generator-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:560px){.generator-actions{width:100%;justify-content:stretch}.generator-actions .secondary{flex:1 1 100%;width:100%}}
+
+/* LV-018 — login obrigatório + jogos sincronizados */
+.auth-gate{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 10%,rgba(22,189,112,.20),transparent 33%),radial-gradient(circle at 10% 90%,rgba(255,210,45,.10),transparent 28%),rgba(1,12,8,.97);backdrop-filter:blur(14px)}
+.auth-card{width:min(430px,100%);border:1px solid rgba(220,183,47,.72);border-radius:22px;padding:26px;background:linear-gradient(145deg,rgba(7,49,35,.98),rgba(3,25,20,.99));box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 28px rgba(42,226,135,.10);text-align:center}
+.auth-logo{width:150px;height:150px;object-fit:contain;display:block;margin:-12px auto -10px;filter:drop-shadow(0 0 14px rgba(255,210,52,.16))}
+.auth-card h1{font-size:25px;margin:6px 0 8px;color:#fff8cf}.auth-card>p{margin:0 auto 18px;color:#9fbcaf;font-size:12px;line-height:1.55;max-width:340px}
+.auth-form{display:flex;flex-direction:column;gap:12px;text-align:left}.auth-form label{font-size:11px;color:#c3d9ce}.auth-form input{font-size:16px;padding:12px 13px;background:#031c14;border-color:#247b59}.auth-form .primary{font-size:15px;padding:12px;margin-top:3px}
+.auth-error{display:block;min-height:18px;color:#ff9eaa;text-align:center;font-size:11px;line-height:1.4}.auth-locked{overflow:hidden}.auth-locked .app-shell{pointer-events:none;user-select:none}
+.user-chip{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 10px;border:1px solid rgba(31,117,83,.48);border-radius:10px;background:rgba(5,47,34,.7);font-size:11px;color:#a9cabc}.user-chip b{color:#fff}
+@media(max-width:620px){.auth-card{padding:20px 18px}.auth-logo{width:130px;height:130px}.auth-card h1{font-size:21px}.user-chip{max-width:104px;overflow:hidden;white-space:nowrap}.user-chip b{overflow:hidden;text-overflow:ellipsis}.top-actions{margin-left:auto}}

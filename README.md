@@ -1,6 +1,6 @@
-# Olho que Tudo Vê — LV-016
+# Olho que Tudo Vê — LV-018
 
-Atualização construída sobre a LV-013.
+Atualização construída sobre a LV-017.
 
 ## Jogo do Bicho — Deu no Poste (RJ)
 
@@ -20,9 +20,20 @@ A fonte é informativa e de terceiros. O app não recebe, intermedeia nem proces
 
 Suba o conteúdo desta pasta por cima dos arquivos do mesmo repositório no GitHub. O Render deve redeployar automaticamente.
 
-Depois do deploy, abra `/api/health` e confirme `"version":"LV-016"`.
+Depois do deploy, abra `/api/health` e confirme `"version":"LV-018"`.
 
 
-## LV-016
-- Adiciona **Baixar relatório** em Gerar Jogos.
-- Exporta CSV com modalidade, data/hora, estratégia, quantidade, dezenas de cada jogo e indicação se o jogo já foi salvo no app.
+## LV-018
+
+- Adiciona tela de **login obrigatório** antes de abrir o app.
+- Conta padrão: usuário `admin`; a senha é validada somente no servidor e não fica exposta no JavaScript do navegador.
+- Adiciona sessão protegida por cookie `HttpOnly` e `SameSite=Lax`.
+- **Meus Jogos** deixa de usar somente o armazenamento do aparelho e passa a sincronizar com o servidor por modalidade.
+- Jogos antigos das versões anteriores são migrados automaticamente do navegador para a conta no primeiro acesso daquela modalidade.
+- Computador e celular passam a enxergar a mesma lista de jogos quando entram na mesma conta.
+- Adiciona botão **Sair da conta**.
+- Mantém o relatório visual em PNG da LV-017.
+
+### Persistência do servidor
+
+Os jogos são gravados em `olho-users.json`. O servidor tenta usar `DATA_DIR`; no Render tenta `/var/data` e, se não houver um diretório persistente disponível, usa `.data` como contingência. Para garantir que os jogos sobrevivam também a redeploys/recriações do serviço, monte armazenamento persistente em `/var/data` ou configure `DATA_DIR` para um volume persistente.

@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 import { LOTTERIES, getLottery } from './src/lotteries.js';
 import { normalizeDraw, analyzeHistory, jackpotOdds } from './src/stats.js';
 import { parseDeuNoPosteArchiveHtml, parseDeuNoPosteSummaryHtml, dedupeExtractions, analyzeBichoHistory } from './src/bicho.js';
@@ -16,6 +17,48 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const CAIXA='https://servicebus2.caixa.gov.br/portaldeloterias/api';
 const ALT='https://loteriascaixa-api.herokuapp.com/api';
 const GUIDI='https://api.guidi.dev.br/loteria';
+
+const APP_VERSION='LV-018';
+const ADMIN_USER=process.env.ADMIN_USER||'admin';
+const ADMIN_PASSWORD_HASH=process.env.ADMIN_PASSWORD
+  ?crypto.createHash('sha256').update(process.env.ADMIN_PASSWORD).digest('hex')
+  :'e849a4933a36b4e9eaec7af21bed68a4f4fd67b9afbafc33165e9a2f663f1082';
+const SESSION_COOKIE='olho_session';
+const SESSION_TTL=12*60*60*1000;
+const sessions=new Map();
+let dataFilePromise=null;
+
+async function resolveDataFile(){
+  if(dataFilePromise)return dataFilePromise;
+  dataFilePromise=(async()=>{
+    const candidates=[process.env.DATA_DIR,process.env.RENDER?'/var/data':null,path.join(__dirname,'.data')].filter(Boolean);
+    for(const dir of candidates){
+      try{await fs.mkdir(dir,{recursive:true});const probe=path.join(dir,'.write-test');await fs.writeFile(probe,'ok');await fs.unlink(probe);return path.join(dir,'olho-users.json');}catch{}
+    }
+    throw new Error('Nenhum diretório gravável para os dados.');
+  })();
+  return dataFilePromise;
+}
+async function readUserData(){
+  const file=await resolveDataFile();
+  try{const raw=await fs.readFile(file,'utf8');const parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object')return parsed;}catch(e){if(e.code!=='ENOENT')console.error('Falha ao ler dados:',e.message)}
+  return {users:{}};
+}
+async function writeUserData(data){
+  const file=await resolveDataFile(),tmp=`${file}.tmp`;
+  await fs.writeFile(tmp,JSON.stringify(data,null,2),'utf8');
+  await fs.rename(tmp,file);
+}
+let userWriteChain=Promise.resolve();
+function mutateUserData(mutator){userWriteChain=userWriteChain.then(async()=>{const data=await readUserData();const result=await mutator(data);await writeUserData(data);return result;});return userWriteChain;}
+function parseCookies(req){const out={};for(const part of String(req.headers.cookie||'').split(';')){const i=part.indexOf('=');if(i<0)continue;const k=part.slice(0,i).trim(),v=part.slice(i+1).trim();if(k)out[k]=decodeURIComponent(v)}return out;}
+function currentUser(req){const token=parseCookies(req)[SESSION_COOKIE];if(!token)return null;const s=sessions.get(token);if(!s||s.expiresAt<Date.now()){if(token)sessions.delete(token);return null;}s.expiresAt=Date.now()+SESSION_TTL;return s.user;}
+function setSessionCookie(res,token){const secure=process.env.NODE_ENV==='production'||process.env.RENDER?' Secure;':'';res.setHeader('Set-Cookie',`${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax;${secure}`)}
+function clearSessionCookie(res){const secure=process.env.NODE_ENV==='production'||process.env.RENDER?' Secure;':'';res.setHeader('Set-Cookie',`${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0;${secure}`)}
+function safeEqualHex(a,b){try{const aa=Buffer.from(a,'hex'),bb=Buffer.from(b,'hex');return aa.length===bb.length&&crypto.timingSafeEqual(aa,bb)}catch{return false}}
+async function readJsonBody(req,max=1024*1024){let size=0,buf='';for await(const chunk of req){size+=chunk.length;if(size>max)throw new Error('Corpo da requisição muito grande.');buf+=chunk.toString('utf8')}if(!buf)return{};try{return JSON.parse(buf)}catch{throw new Error('JSON inválido.')}}
+function requireAuth(req,res){const user=currentUser(req);if(!user){sendJson(res,401,{ok:false,error:'Login necessário.'});return null;}return user;}
+function sanitizeGames(items=[]){if(!Array.isArray(items))return[];const out=[],seen=new Set();for(const g of items.slice(0,5000)){const nums=[...new Set((g?.numbers||[]).map(Number).filter(Number.isFinite))].sort((a,b)=>a-b);if(!nums.length)continue;const key=nums.join('-');if(seen.has(key))continue;seen.add(key);out.push({id:String(g?.id||`g-${Date.now()}-${out.length}`),numbers:nums,source:String(g?.source||'manual').slice(0,32),createdAt:g?.createdAt||new Date().toISOString()});}return out;}
 
 const BICHO_HISTORY_TTL=4*60*60*1000;
 const DEU_BASE='https://www.ojogodobicho.com';
@@ -104,7 +147,15 @@ async function specific(slug,contest){
 async function mapLimit(items,limit,mapper){const out=new Array(items.length);let cursor=0;async function worker(){while(cursor<items.length){const i=cursor++;try{out[i]=await mapper(items[i],i);}catch{out[i]=null;}}}await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));return out;}
 async function serveStatic(req,res,urlPath){let rel=urlPath==='/'?'index.html':urlPath.replace(/^\/+/,''),target=path.resolve(PUBLIC_DIR,rel);if(!target.startsWith(PUBLIC_DIR))return false;try{const stat=await fs.stat(target);if(!stat.isFile())return false;const body=await fs.readFile(target),ext=path.extname(target).toLowerCase();const noCache=['.html','.css','.js','.webmanifest'].includes(ext)||path.basename(target)==='sw.js';res.writeHead(200,{'content-type':MIME[ext]||'application/octet-stream','cache-control':noCache?'no-store, no-cache, must-revalidate':'public, max-age=86400','pragma':noCache?'no-cache':undefined,'expires':noCache?'0':undefined});res.end(body);return true;}catch{return false;}}
 async function handleApi(req,res,pathname,searchParams){
-  if(pathname==='/api/health'){sendJson(res,200,{ok:true,version:'LV-016',bichoDeuNoPoste:{count:bichoHistoryState.data.length,loading:bichoHistoryState.loading,updatedAt:bichoHistoryState.updatedAt||null}});return true;}
+  if(pathname==='/api/health'){sendJson(res,200,{ok:true,version:APP_VERSION,bichoDeuNoPoste:{count:bichoHistoryState.data.length,loading:bichoHistoryState.loading,updatedAt:bichoHistoryState.updatedAt||null}});return true;}
+  if(pathname==='/api/auth/session'&&req.method==='GET'){const user=currentUser(req);sendJson(res,200,{ok:true,authenticated:!!user,user:user||null});return true;}
+  if(pathname==='/api/auth/login'&&req.method==='POST'){
+    try{const body=await readJsonBody(req,16*1024),username=String(body.username||''),passwordHash=crypto.createHash('sha256').update(String(body.password||'')).digest('hex');if(username!==ADMIN_USER||!safeEqualHex(passwordHash,ADMIN_PASSWORD_HASH)){sendJson(res,401,{ok:false,error:'Usuário ou senha incorretos.'});return true;}const token=crypto.randomBytes(32).toString('hex');sessions.set(token,{user:ADMIN_USER,expiresAt:Date.now()+SESSION_TTL});setSessionCookie(res,token);sendJson(res,200,{ok:true,user:ADMIN_USER});}catch(e){sendJson(res,400,{ok:false,error:e.message||'Falha no login.'});}return true;
+  }
+  if(pathname==='/api/auth/logout'&&req.method==='POST'){const token=parseCookies(req)[SESSION_COOKIE];if(token)sessions.delete(token);clearSessionCookie(res);sendJson(res,200,{ok:true});return true;}
+  if(pathname==='/api/games'&&req.method==='GET'){const user=requireAuth(req,res);if(!user)return true;const lottery=String(searchParams.get('lottery')||'').replace(/[^a-z0-9_-]/gi,'').slice(0,40);if(!lottery){sendJson(res,400,{ok:false,error:'Modalidade inválida.'});return true;}const data=await readUserData(),games=data.users?.[user]?.games?.[lottery]||[];sendJson(res,200,{ok:true,user,lottery,games});return true;}
+  if(pathname==='/api/games'&&req.method==='PUT'){const user=requireAuth(req,res);if(!user)return true;try{const lottery=String(searchParams.get('lottery')||'').replace(/[^a-z0-9_-]/gi,'').slice(0,40);if(!lottery)throw new Error('Modalidade inválida.');const body=await readJsonBody(req,2*1024*1024),games=sanitizeGames(body.games);await mutateUserData(data=>{data.users=data.users||{};data.users[user]=data.users[user]||{games:{}};data.users[user].games=data.users[user].games||{};data.users[user].games[lottery]=games;data.users[user].updatedAt=new Date().toISOString();});sendJson(res,200,{ok:true,count:games.length,games});}catch(e){sendJson(res,400,{ok:false,error:e.message||'Falha ao salvar jogos.'});}return true;}
+  if(!requireAuth(req,res))return true;
   if(pathname==='/api/bicho/deunoposte/history'){const requested=Math.max(50,Math.min(1000,Number(searchParams.get('limit'))||1000)),force=searchParams.get('refresh')==='1';ensureDeuHistory({force,target:1000});if(!bichoHistoryState.data.length&&bichoHistoryState.loading)await waitForDeuFirstBatch(6500);const rows=bichoHistoryState.data.slice(0,requested);sendJson(res,200,{ok:true,loading:bichoHistoryState.loading,count:rows.length,target:requested,daysScanned:bichoHistoryState.daysScanned,updatedAt:bichoHistoryState.updatedAt||null,error:bichoHistoryState.error,source:'Deu no Poste • RJ',sourceNote:'Fonte pública informativa: oJogodoBicho.com. Extrações do Rio de Janeiro; não é resultado da CAIXA.',extractions:rows,stats:rows.length?analyzeBichoHistory(rows):null});return true;}
   if(pathname==='/api/lotteries'){sendJson(res,200,Object.values(LOTTERIES).map(l=>({...l,odds:jackpotOdds(l)})));return true;}
   let m=pathname.match(/^\/api\/results\/([^/]+)\/latest$/);
@@ -115,5 +166,5 @@ async function handleApi(req,res,pathname,searchParams){
   if(m){try{const config=getLottery(m[1]),requested=Math.max(10,Math.min(500,Number(searchParams.get('limit'))||20)),latestF=await bestLatest(config.apiSlug),latestDraw=normalizeDraw(latestF.data),latest=latestDraw.contest;if(!latest)throw new Error('Último concurso não identificado');const contests=Array.from({length:requested},(_,i)=>latest-i).filter(n=>n>0),fetched=await mapLimit(contests,5,n=>specific(config.apiSlug,n)),draws=fetched.filter(Boolean).map(x=>normalizeDraw(x.data)).filter(d=>d.contest&&d.numbers.length);if(!draws.length)throw new Error('Histórico vazio');const sources=[...new Set(fetched.filter(Boolean).map(x=>x.source))];sendJson(res,200,{ok:true,lottery:config,latest,draws,stats:analyzeHistory(draws,config),source:sources.join('+')});}catch(e){sendJson(res,502,{ok:false,error:'Não foi possível montar o histórico agora.',detail:e.message});}return true;}
   return false;
 }
-const server=http.createServer(async(req,res)=>{try{if(req.method!=='GET'){sendJson(res,405,{ok:false,error:'Método não permitido.'});return;}const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);if(url.pathname.startsWith('/api/')){const handled=await handleApi(req,res,url.pathname,url.searchParams);if(!handled)sendJson(res,404,{ok:false,error:'Rota não encontrada.'});return;}if(await serveStatic(req,res,url.pathname))return;await serveStatic(req,res,'/');}catch(e){sendJson(res,500,{ok:false,error:'Erro interno.',detail:e.message});}});
-server.listen(PORT,'0.0.0.0',()=>console.log(`Olho que Tudo Vê LV-016 em http://localhost:${PORT}`));
+const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);if(url.pathname.startsWith('/api/')){const handled=await handleApi(req,res,url.pathname,url.searchParams);if(!handled)sendJson(res,404,{ok:false,error:'Rota não encontrada.'});return;}if(req.method!=='GET'){sendJson(res,405,{ok:false,error:'Método não permitido.'});return;}if(await serveStatic(req,res,url.pathname))return;await serveStatic(req,res,'/');}catch(e){sendJson(res,500,{ok:false,error:'Erro interno.',detail:e.message});}});
+server.listen(PORT,'0.0.0.0',()=>console.log(`Olho que Tudo Vê ${APP_VERSION} em http://localhost:${PORT}`));
